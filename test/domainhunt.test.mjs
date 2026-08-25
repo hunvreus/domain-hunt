@@ -28,6 +28,15 @@ test("prints a plain sorted list", async () => {
   assert.deepEqual(domains, [...domains].sort((a, b) => a.localeCompare(b)));
 });
 
+test("generates broad affix patterns across the default TLDs", async () => {
+  const result = await run(["something", "--no-check", "--limit", "100", "--json"]);
+  assert.equal(result.code, 0, result.stderr);
+  const domains = JSON.parse(result.stdout);
+  for (const domain of ["usesomething.com", "trysomething.com", "somethinghq.com", "somethinghq.dev", "somethinghq.ai", "somethinghq.sh", "somethinghq.io"]) {
+    assert.ok(domains.includes(domain), `missing ${domain}`);
+  }
+});
+
 test("uses structured suggestions from the Codex adapter", async () => {
   const root = await mkdtemp(join(tmpdir(), "domainhunt-ai-test-"));
   const binDir = join(root, "bin");

@@ -7,13 +7,17 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 const VERSION = "0.1.0";
-const GROUP_WORDS = ["assembly", "base", "circle", "club", "collective", "commons", "crew", "guild", "hq", "house", "hub", "network", "society", "village"];
-const BUILDER_WORDS = ["builders", "forge", "founders", "garage", "labs", "launch", "makers", "studio", "venture", "works"];
-const TECH_WORDS = ["bits", "byte", "code", "dev", "digital", "logic", "stack", "tech"];
-const PREFIXES = ["get", "go", "join", "next", "one", "open", "try", "we"];
+const DEFAULT_TLDS = ["com", "io", "ai", "dev", "sh"];
+const PREFIXES = ["use", "try", "get", "go", "join", "meet", "hello", "hey", "my", "our", "we", "with", "on", "open", "next", "one", "discover", "choose"];
+const MODIFIERS = ["open", "next", "smart", "super", "tiny", "bold", "bright", "clever", "happy", "pure", "vivid", "wild"];
+const GENERAL_SUFFIXES = ["hq", "hub", "labs", "works", "studio", "forge", "base", "house", "club", "crew", "guild", "collective", "network", "space", "place", "world", "zone", "flow", "spark", "nest", "den", "yard", "camp", "town", "garden", "garage"];
+const GROUP_WORDS = ["assembly", "circle", "club", "collective", "commons", "community", "crew", "guild", "network", "society", "team", "tribe", "village"];
+const BUILDER_WORDS = ["builders", "craft", "factory", "forge", "founders", "garage", "launch", "makers", "studio", "venture", "works"];
+const TECH_WORDS = ["bits", "byte", "cloud", "code", "dev", "digital", "logic", "stack", "tech"];
+const AI_WORDS = ["agent", "bot", "brain", "gen", "mind", "pilot", "prompt"];
 
 function parseArgs(argv) {
-  const options = { query: [], tlds: ["com"], limit: 20, ai: "none", check: true, json: false };
+  const options = { query: [], tlds: DEFAULT_TLDS, limit: 20, ai: "none", check: true, json: false };
   const args = [...argv];
   while (args.length) {
     const arg = args.shift();
@@ -41,30 +45,53 @@ function normalizeLabel(value) {
 }
 
 function significantWords(input) {
-  const stop = new Set(["a", "an", "and", "called", "domain", "for", "name", "named", "of", "the", "to", "with"]);
+  const stop = new Set(["a", "an", "and", "app", "business", "called", "company", "community", "domain", "for", "name", "named", "of", "platform", "product", "project", "service", "site", "the", "to", "tool", "website", "with"]);
   return [...new Set(input.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 1 && !stop.has(word)))];
 }
 
 function generateLabels(input) {
+  const named = input.toLowerCase().match(/(?:called|named)\s+["']?([a-z0-9-]+)/)?.[1];
   const words = significantWords(input);
-  const roots = words.length ? words.slice(0, 8) : ["build", "gather", "spark"];
+  const roots = [...new Set([named, ...words].filter(Boolean).map(normalizeLabel).filter(Boolean))].slice(0, 8);
+  if (!roots.length) roots.push("build", "gather", "spark");
+  const primary = roots[0];
   const lower = input.toLowerCase();
-  const suffixes = [
+  const associations = [
     ...(lower.match(/communit|group|member|people|social|together/) ? GROUP_WORDS : []),
     ...(lower.match(/business|entrepren|founder|maker|startup/) ? BUILDER_WORDS : []),
     ...(lower.match(/code|developer|digital|nerd|software|tech/) ? TECH_WORDS : []),
-    ...GROUP_WORDS,
-    ...BUILDER_WORDS,
+    ...(lower.match(/\bai\b|agent|artificial|generative|llm|model|prompt/) ? AI_WORDS : []),
   ];
-  const labels = new Set(roots);
-  for (const root of roots) {
-    for (const suffix of new Set(suffixes)) if (root !== suffix) labels.add(root + suffix);
-    for (const prefix of PREFIXES) labels.add(prefix + root);
+  const labels = [];
+  const seen = new Set();
+  const add = value => {
+    const label = normalizeLabel(value);
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  };
+
+  add(primary);
+  const suffixes = [...GENERAL_SUFFIXES, ...associations];
+  const patternCount = Math.max(PREFIXES.length, suffixes.length, MODIFIERS.length);
+  for (let index = 0; index < patternCount; index++) {
+    if (PREFIXES[index]) add(PREFIXES[index] + primary);
+    if (suffixes[index] && primary !== suffixes[index]) add(primary + suffixes[index]);
+    if (MODIFIERS[index]) add(MODIFIERS[index] + primary);
   }
+
+  for (const root of roots.slice(1)) {
+    add(primary + root);
+    add(root + primary);
+    for (const prefix of PREFIXES.slice(0, 8)) add(prefix + root);
+    for (const suffix of GENERAL_SUFFIXES.slice(0, 12)) add(root + suffix);
+  }
+
   for (let i = 0; i < roots.length; i++) {
-    for (let j = 0; j < roots.length; j++) if (i !== j) labels.add(roots[i] + roots[j]);
+    for (let j = 0; j < roots.length; j++) if (i !== j) add(roots[i] + roots[j]);
   }
-  return [...labels].map(normalizeLabel).filter(Boolean);
+  return labels;
 }
 
 function extractJson(text) {
@@ -198,6 +225,15 @@ async function filterAvailable(db, domains) {
   return domains.filter((_, index) => available[index]);
 }
 
+async function findAvailable(db, domains, limit) {
+  const results = [];
+  const batchSize = Math.max(60, limit * 4);
+  for (let offset = 0; offset < domains.length && results.length < limit; offset += batchSize) {
+    results.push(...await filterAvailable(db, domains.slice(offset, offset + batchSize)));
+  }
+  return results.slice(0, limit).sort((a, b) => a.localeCompare(b));
+}
+
 function help() {
   return `domainhunt ${VERSION}
 
@@ -207,7 +243,7 @@ Usage:
   domainhunt "developer community" --ai codex
 
 Options:
-  --tlds com,io       TLDs to check (default: com)
+  --tlds com,io       TLDs to check (default: com,io,ai,dev,sh)
   --limit 20          Maximum results (default: 20)
   --ai PROVIDER       none, codex, cursor, ollama, or lmstudio
   --json              Output a JSON array
@@ -222,16 +258,15 @@ async function main() {
   if (!options.query) throw new Error("Provide a description or keywords.");
   const aiLabels = await generateWithAi(options.ai, options.query);
   const labels = [...new Set([...aiLabels, ...generateLabels(options.query)])];
-  const domains = labels.flatMap(label => options.tlds.map(tld => `${label}.${tld}`)).sort((a, b) => a.localeCompare(b));
+  const domains = labels.flatMap(label => options.tlds.map(tld => `${label}.${tld}`));
   let results;
   if (options.check) {
     const db = await openCache();
-    try { results = await filterAvailable(db, domains); }
+    try { results = await findAvailable(db, domains, options.limit); }
     finally { db.close(); }
   } else {
-    results = domains;
+    results = domains.slice(0, options.limit).sort((a, b) => a.localeCompare(b));
   }
-  results = results.slice(0, options.limit);
   if (options.json) console.log(JSON.stringify(results, null, 2));
   else if (results.length) console.log(results.join("\n"));
 }

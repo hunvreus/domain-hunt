@@ -18,11 +18,13 @@ nerdscommons.com
 nerdsgarage.com
 ```
 
-Choose TLDs and a result limit:
+By default, `domainhunt` searches `.com`, `.io`, `.ai`, `.dev`, and `.sh`. Choose a narrower set or change the result limit:
 
 ```bash
 npx domainhunt "developer community" --tlds com,io --limit 25
 ```
+
+Local generation includes common naming patterns such as `useX`, `tryX`, `joinX`, `Xhq`, `Xlabs`, `Xforge`, modifiers, semantic associations, and combinations of the important words in your request.
 
 Add one-shot AI suggestions through an installed and authenticated provider:
 
@@ -44,7 +46,7 @@ domainhunt "developer community"
 ## Options
 
 ```text
---tlds com,io       TLDs to check (default: com)
+--tlds com,io       TLDs to check (default: com,io,ai,dev,sh)
 --limit 20          Maximum results (default: 20)
 --ai PROVIDER       none, codex, cursor, ollama, or lmstudio
 --json              Output a JSON array
