@@ -1,0 +1,4 @@
+.domainhunt-data/
+.domain-cli-smoke/
+*.tgz
+node_modules/

@@ -1,0 +1,41 @@
+{
+  "name": "domainhunt",
+  "version": "0.1.0",
+  "description": "Generate domain-name ideas and print the ones that appear available.",
+  "license": "MIT",
+  "author": "hunvreus",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunvreus/domain-hunt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hunvreus/domain-hunt/issues"
+  },
+  "homepage": "https://github.com/hunvreus/domain-hunt#readme",
+  "keywords": [
+    "domain",
+    "domain-name",
+    "cli",
+    "rdap",
+    "naming"
+  ],
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "domainhunt": "bin/domainhunt.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node ./bin/domainhunt.mjs",
+    "test": "node --test"
+  }
+}
